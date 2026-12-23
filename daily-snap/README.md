@@ -25,3 +25,9 @@ You can also import a v2 JSON backup from Settings. Import replaces the currentl
 - Changing a Snap to a non-Todo Topic clears its completion state.
 - If `settings.json` has a `todoTopics` entry other than `Todo`, loading fails with an error.
 - Migration: legacy standalone Todos are converted into Snaps with Topic "Todo" (created or reused) when the data is loaded or a backup is imported, after confirmation.
+
+## History
+- With no filter active, clicking a calendar date lists that day's Snaps.
+- With any filter active (keyword, date range, Topic, Tags), the results list shows all matching Snaps, and the calendar's green dot appears only on dates that have a matching Snap.
+- While filters are active, clicking a calendar date narrows the results to that day's matching Snaps (for example, Tag = SPIP and 12/15 shows only the SPIP Snaps from 12/15). Click the same date again to remove the single-day limit.
+- The Today button clears all filters and the picked date.

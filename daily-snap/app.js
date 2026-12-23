@@ -24,6 +24,8 @@
 
   // UI state
   let selectedDate = localDate();
+  // Day explicitly picked in the calendar; narrows History results while filters are active.
+  let pickedDate = null;
   let calendarMonth = new Date();
   let editingId = null;
   let editTags = [];
@@ -640,7 +642,7 @@
     menu.querySelectorAll('input').forEach(input => {
       input.addEventListener('change', () => {
         updateHistoryTagSummary();
-        renderHistory();
+        refreshHistory();
       });
     });
     updateHistoryTagSummary();
@@ -981,7 +983,10 @@
 
     $('monthTitle').textContent = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'long' }).format(firstOfMonth);
 
-    const datesWithRecords = new Set(records.map(record => record.date));
+    const { matches, hasFilter } = historyFilter();
+    const datesWithRecords = new Set(
+      (hasFilter ? records.filter(matches) : records).map(record => record.date)
+    );
     let cells = ['日', '一', '二', '三', '四', '五', '六']
       .map(name => `<div class="calendar-cell weekday">${name}</div>`)
       .join('');
@@ -1006,7 +1011,7 @@
         label = dayNumber;
       }
 
-      if (date === selectedDate) className += ' selected';
+      if (date === (hasFilter ? pickedDate : selectedDate)) className += ' selected';
       if (datesWithRecords.has(date)) className += ' has-record';
       cells += `<button class="${className}" data-date="${date}">${label}</button>`;
     }
@@ -1014,26 +1019,42 @@
     $('calendarGrid').innerHTML = cells;
   }
 
-  function renderHistory() {
+  // Current History filter state: a record predicate plus whether any filter is active.
+  function historyFilter() {
     const query = $('searchInput').value.trim().toLowerCase();
     const from = $('fromDate').value;
     const to = $('toDate').value;
     const topic = $('topicFilter').value;
     const selectedTags = historySelectedTags();
 
-    let list = sorted(records.filter(record =>
-      (!query || plainTextContent(record.content).toLowerCase().includes(query))
-      && (!from || record.date >= from)
-      && (!to || record.date <= to)
-      && (!topic || record.topic === topic)
-      && (!selectedTags.length || selectedTags.some(tag => (record.tags || []).includes(tag)))
-    ));
+    return {
+      hasFilter: Boolean(query || from || to || topic || selectedTags.length),
+      matches: record =>
+        (!query || plainTextContent(record.content).toLowerCase().includes(query))
+        && (!from || record.date >= from)
+        && (!to || record.date <= to)
+        && (!topic || record.topic === topic)
+        && (!selectedTags.length || selectedTags.some(tag => (record.tags || []).includes(tag)))
+    };
+  }
 
-    // With no filter active, show only the day picked in the calendar.
-    const hasFilter = query || from || to || topic || selectedTags.length;
+  function refreshHistory() {
+    renderCalendar();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const { matches, hasFilter } = historyFilter();
+    let list = sorted(records.filter(matches));
+
+    // With no filter active, show only the day selected in the calendar;
+    // with filters active, a picked day further narrows the results.
     if (!hasFilter) list = list.filter(record => record.date === selectedDate);
+    else if (pickedDate) list = list.filter(record => record.date === pickedDate);
 
-    $('selectedDateTitle').textContent = hasFilter ? '搜尋結果' : selectedDate;
+    $('selectedDateTitle').textContent = hasFilter
+      ? (pickedDate ? `搜尋結果（${pickedDate}）` : '搜尋結果')
+      : selectedDate;
     $('historyCount').textContent = `${list.length} records`;
     $('historyList').innerHTML = list.length
       ? list.map(record => snapHtml(record, true)).join('')
@@ -1232,7 +1253,8 @@
       completedAt: null
     };
     const next = cloneState();
-    next.records.push(record);
+    // Newest Snap goes to the top of records in snaps.json.
+    next.records.unshift(record);
 
     try {
       await commitState(next);
@@ -1487,6 +1509,7 @@
     const button = event.target.closest('[data-date]');
     if (button) {
       selectedDate = button.dataset.date;
+      pickedDate = pickedDate === selectedDate ? null : selectedDate;
       renderCalendar();
       renderHistory();
     }
@@ -1502,6 +1525,7 @@
 
   $('historyToday').onclick = () => {
     selectedDate = localDate();
+    pickedDate = null;
     $('searchInput').value = '';
     $('fromDate').value = '';
     $('toDate').value = '';
@@ -1515,7 +1539,7 @@
   };
 
   ['searchInput', 'fromDate', 'toDate', 'topicFilter'].forEach(inputId => {
-    $(inputId).addEventListener('input', renderHistory);
+    $(inputId).addEventListener('input', refreshHistory);
   });
 
   $('historyTagTrigger').onclick = event => {
