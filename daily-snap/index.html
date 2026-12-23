@@ -2720,7 +2720,7 @@
         const todays = sorted(records.filter(record => record.date === today));
         $('todayCount').textContent = `${todays.length} records`;
         $('todayList').innerHTML = todays.length
-          ? todays.map(snapHtml).join('')
+          ? todays.map(record => snapHtml(record)).join('')
           : '<div class="panel empty">今天還沒有紀錄。寫下第一筆 Snap 吧。</div>';
 
         refreshSelectors();
@@ -3339,6 +3339,14 @@
         $('todoFilterMenu').classList.toggle('open');
       };
       $('todoFilterMenu').onclick = event => event.stopPropagation();
+
+      // ==========================================================
+      // Event wiring: Settings (Topic / Tag management)
+      // ==========================================================
+      $('addTopicBtn').onclick = () => addManaged('topic');
+      $('addTagBtn').onclick = () => addManaged('tag');
+      $('topicManageList').addEventListener('click', manageClick);
+      $('tagManageList').addEventListener('click', manageClick);
 
       // ==========================================================
       // Theme and startup
