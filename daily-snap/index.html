@@ -112,24 +112,33 @@
           </div>
         </div>
 
-        <div class="section-head">
-          <h2>Today's Activity</h2>
-          <span class="count" id="todayCount">0 records</span>
-        </div>
-        <div class="snap-list" id="todayList"></div>
+        <div class="dashboard-split">
+          <div class="dash-col">
+            <div class="section-head">
+              <h2>Today's Activity</h2>
+              <span class="count" id="todayCount">0 records</span>
+            </div>
+            <div class="snap-list" id="todayList"></div>
+          </div>
 
-        <section class="panel todo-block" id="todoBlock" aria-label="Todo">
-          <div class="todo-block-head">
-            <h2>Todo</h2>
-            <span class="count" id="todoBlockCount">0 pending</span>
-          </div>
-          <div class="todo-list" id="todoBlockPending"></div>
-          <div class="todo-block-subhead" id="todoBlockCompletedHead" hidden>
-            <span>Completed</span>
-            <span class="count" id="todoBlockCompletedCount">0</span>
-          </div>
-          <div class="todo-list" id="todoBlockCompleted"></div>
-        </section>
+          <section class="panel todo-block" id="todoBlock" aria-label="Todo">
+            <div class="todo-block-head">
+              <h2>Todo</h2>
+            </div>
+            <button type="button" class="todo-fold" id="todoPendingToggle" data-fold="pending" aria-expanded="true">
+              <span class="todo-fold-chevron" aria-hidden="true">▾</span>
+              <span>Pending</span>
+              <span class="count" id="todoBlockCount">0</span>
+            </button>
+            <div class="todo-list" id="todoBlockPending"></div>
+            <button type="button" class="todo-fold" id="todoBlockCompletedHead" data-fold="completed" aria-expanded="true" hidden>
+              <span class="todo-fold-chevron" aria-hidden="true">▾</span>
+              <span>Completed</span>
+              <span class="count" id="todoBlockCompletedCount">0</span>
+            </button>
+            <div class="todo-list" id="todoBlockCompleted"></div>
+          </section>
+        </div>
       </section>
 
       <!-- ======================================================
@@ -230,7 +239,7 @@
         <div class="settings-grid">
           <div class="panel setting-card">
             <h2>Topic Management</h2>
-            <p>管理 Snap 的主要工作分類。每筆 Snap 最多選擇一個 Topic。勾選「Todo」的 Topic，其 Snap 會變成可勾選的待辦，顯示在 Dashboard 的 Todo 區塊。</p>
+            <p>管理 Snap 的主要工作分類。每筆 Snap 最多選擇一個 Topic。名為「Todo」的 Topic（系統保留，不可重新命名或刪除）其 Snap 會變成可勾選的待辦，顯示在 Dashboard 的 Todo 區塊。</p>
             <div class="manage-input">
               <input type="text" id="newTopicName" placeholder="新增 Topic 名稱">
               <button class="btn primary" id="addTopicBtn">新增</button>

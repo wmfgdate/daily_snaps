@@ -9,12 +9,12 @@
   const STORE = 'handles';
   const HANDLE_KEY = 'directory';
   const DEFAULT_TOPICS = ['Study', 'Debug', 'Develop'];
+  // Only the Topic with this name (case-insensitive) makes Snaps checkable Todo items.
+  const TODO_TOPIC = 'Todo';
 
   let records = [];
   let topics = [...DEFAULT_TOPICS];
   let tags = [];
-  // Topics whose Snaps behave as checkable Todo items.
-  let todoTopics = [];
 
   // File System Access handles and the last raw JSON we read/wrote.
   let directoryHandle = null;
@@ -57,7 +57,7 @@
   }
 
   function isTodoTopic(topic) {
-    return Boolean(topic) && todoTopics.includes(topic);
+    return typeof topic === 'string' && topic.toLocaleLowerCase() === TODO_TOPIC.toLocaleLowerCase();
   }
 
   function isTodoRecord(record) {
@@ -146,13 +146,13 @@
       }
     }
 
-    // Optional: topics flagged as Todo type must exist and be unique.
+    // Legacy field: only the "Todo" Topic may be Todo type, so todoTopics may only contain it.
     const todoList = data.settings.todoTopics;
     if (todoList !== undefined) {
       if (!Array.isArray(todoList)
-          || !todoList.every(item => typeof item === 'string' && data.settings.topics.includes(item))
+          || !todoList.every(item => typeof item === 'string' && isTodoTopic(item) && data.settings.topics.includes(item))
           || new Set(todoList).size !== todoList.length) {
-        throw Error('settings.json：settings.todoTopics 必須是 topics 中不重複的項目');
+        throw Error(`settings.json：只有名為「${TODO_TOPIC}」的 Topic 可以是 Todo 類型，settings.todoTopics 不可包含其他項目`);
       }
     }
     return true;
@@ -267,8 +267,7 @@
     validateSettings(data);
     return {
       topics: [...data.settings.topics],
-      tags: [...data.settings.tags],
-      todoTopics: [...(data.settings.todoTopics || [])]
+      tags: [...data.settings.tags]
     };
   }
 
@@ -295,10 +294,10 @@
   // ==========================================================
   // JSON payloads and state cloning
   // ==========================================================
-  function settingsPayload(state = { topics, tags, todoTopics }) {
+  function settingsPayload(state = { topics, tags }) {
     return {
       version: 3,
-      settings: { topics: state.topics, tags: state.tags, todoTopics: state.todoTopics || [] }
+      settings: { topics: state.topics, tags: state.tags }
     };
   }
 
@@ -307,10 +306,10 @@
     return { version: 3, records: state.records, todos: [] };
   }
 
-  function backupPayload(state = { records, topics, tags, todoTopics }) {
+  function backupPayload(state = { records, topics, tags }) {
     return {
       version: 3,
-      settings: { topics: state.topics, tags: state.tags, todoTopics: state.todoTopics || [] },
+      settings: { topics: state.topics, tags: state.tags },
       records: state.records,
       todos: []
     };
@@ -320,8 +319,7 @@
     return {
       records: records.map(record => ({ ...record, tags: [...(record.tags || [])] })),
       topics: [...topics],
-      tags: [...tags],
-      todoTopics: [...todoTopics]
+      tags: [...tags]
     };
   }
 
@@ -329,28 +327,23 @@
     records = next.records;
     topics = next.topics;
     tags = next.tags;
-    todoTopics = next.todoTopics;
     render();
   }
 
-  // Convert legacy standalone todos into Snap records under a Todo-type Topic.
-  const LEGACY_TODO_TOPIC = 'Todo';
-
+  // Convert legacy standalone todos into Snap records under the Todo Topic.
   function migrateLegacyTodos(state, legacyTodos) {
     const next = {
       records: state.records,
       topics: [...state.topics],
-      tags: [...state.tags],
-      todoTopics: [...state.todoTopics]
+      tags: [...state.tags]
     };
     if (!legacyTodos.length) return next;
 
-    let topicName = next.topics.find(name => name.toLocaleLowerCase() === LEGACY_TODO_TOPIC.toLocaleLowerCase());
+    let topicName = next.topics.find(isTodoTopic);
     if (!topicName) {
-      topicName = LEGACY_TODO_TOPIC;
+      topicName = TODO_TOPIC;
       next.topics.push(topicName);
     }
-    if (!next.todoTopics.includes(topicName)) next.todoTopics.push(topicName);
 
     next.records = [
       ...state.records,
@@ -477,7 +470,7 @@
         }
         ({ settingsFile, snapsFile } = await createV3Files(
           handle,
-          JSON.stringify(settingsPayload({ topics: [...DEFAULT_TOPICS], tags: [], todoTopics: [] }), null, 2),
+          JSON.stringify(settingsPayload({ topics: [...DEFAULT_TOPICS], tags: [] }), null, 2),
           JSON.stringify({ version: 3, records: [], todos: [] }, null, 2)
         ));
       }
@@ -492,11 +485,11 @@
 
     // Legacy standalone todos are folded into Snap records (one-time migration).
     const hasLegacyTodos = snapsData.todos.length > 0;
-    if (hasLegacyTodos && !confirm(`找到 ${snapsData.todos.length} 筆舊版獨立 Todo。是否轉成 Topic「${LEGACY_TODO_TOPIC}」的 Snap 並寫回 settings.json 與 snaps.json？`)) {
+    if (hasLegacyTodos && !confirm(`找到 ${snapsData.todos.length} 筆舊版獨立 Todo。是否轉成 Topic「${TODO_TOPIC}」的 Snap 並寫回 settings.json 與 snaps.json？`)) {
       throw Error('已取消 Todo 資料轉換');
     }
     const loaded = migrateLegacyTodos(
-      { records: snapsData.records, topics: settingsData.topics, tags: settingsData.tags, todoTopics: settingsData.todoTopics },
+      { records: snapsData.records, topics: settingsData.topics, tags: settingsData.tags },
       snapsData.todos
     );
 
@@ -520,7 +513,6 @@
 
     topics = loaded.topics;
     tags = loaded.tags;
-    todoTopics = loaded.todoTopics;
     records = loaded.records;
     setStatus(true, '已連結資料夾：' + handle.name, false);
     render();
@@ -709,6 +701,20 @@
   // ==========================================================
   // Dashboard Todo block (Snaps whose Topic is a Todo-type Topic)
   // ==========================================================
+  const todoFolded = { pending: false, completed: false };
+
+  function applyTodoFold() {
+    const parts = [
+      ['pending', $('todoPendingToggle'), $('todoBlockPending')],
+      ['completed', $('todoBlockCompletedHead'), $('todoBlockCompleted')]
+    ];
+    for (const [key, toggle, list] of parts) {
+      toggle.setAttribute('aria-expanded', String(!todoFolded[key]));
+      toggle.classList.toggle('folded', todoFolded[key]);
+      list.hidden = todoFolded[key];
+    }
+  }
+
   function renderTodoBlock() {
     const items = records.filter(isTodoRecord);
     const pending = sorted(items.filter(record => !record.completedAt));
@@ -716,22 +722,24 @@
       .filter(record => record.completedAt)
       .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt));
 
-    $('todoBlockCount').textContent = `${pending.length} pending`;
+    $('todoBlockCount').textContent = String(pending.length);
 
-    if (!todoTopics.length) {
-      $('todoBlockPending').innerHTML = '<div class="todo-empty">尚未設定 Todo 類型 Topic。請至 Settings 的 Topic Management 勾選「Todo」。</div>';
+    if (!topics.some(isTodoTopic)) {
+      $('todoBlockPending').innerHTML = `<div class="todo-empty">尚未建立 Todo Topic。請至 Settings 的 Topic Management 新增名為「${TODO_TOPIC}」的 Topic。</div>`;
       $('todoBlockCompletedHead').hidden = true;
       $('todoBlockCompleted').innerHTML = '';
+      applyTodoFold();
       return;
     }
 
     $('todoBlockPending').innerHTML = pending.length
       ? pending.map(todoBlockItemHtml).join('')
-      : '<div class="todo-empty">沒有未完成的 Todo。選擇 Todo 類型的 Topic 新增 Snap 即可加入。</div>';
+      : '<div class="todo-empty">沒有未完成的 Todo。選擇 Todo Topic 新增 Snap 即可加入。</div>';
 
     $('todoBlockCompletedHead').hidden = !completed.length;
     $('todoBlockCompletedCount').textContent = completed.length;
     $('todoBlockCompleted').innerHTML = completed.map(todoBlockItemHtml).join('');
+    applyTodoFold();
   }
 
   function todoBlockItemHtml(record) {
@@ -788,7 +796,7 @@
 
   function refreshSelectors() {
     const options = topics
-      .map(topic => `<option value="${escapeHtml(topic)}">${escapeHtml(topic)}${isTodoTopic(topic) ? '（Todo）' : ''}</option>`)
+      .map(topic => `<option value="${escapeHtml(topic)}">${escapeHtml(topic)}</option>`)
       .join('');
 
     ['newTopic', 'editTopic'].forEach(selectId => {
@@ -1188,7 +1196,7 @@
     record.topic = $('editTopic').value || null;
     record.tags = [...$('editTagMenu').querySelectorAll('input:checked')].map(input => input.value);
     // Completion state only applies to Todo-type Topics.
-    if (!next.todoTopics.includes(record.topic)) record.completedAt = null;
+    if (!isTodoTopic(record.topic)) record.completedAt = null;
     record.updatedAt = new Date().toISOString();
 
     try {
@@ -1274,16 +1282,15 @@
           const count = type === 'topic'
             ? records.filter(record => record.topic === name).length
             : records.filter(record => (record.tags || []).includes(name)).length;
-          const todoToggle = type === 'topic'
-            ? `<label class="manage-todo" title="勾選後，此 Topic 的 Snap 會變成可勾選的 Todo"><input type="checkbox" data-topic-todo="${index}" ${isTodoTopic(name) ? 'checked' : ''}><span>Todo</span></label>`
-            : '';
+          const reserved = type === 'topic' && isTodoTopic(name);
 
           return '<div class="manage-item">'
             + `<span class="manage-item-name">${escapeHtml(name)} <span class="muted">· ${count} 筆</span></span>`
             + '<span class="manage-actions">'
-            + todoToggle
-            + `<button class="icon-btn" data-rename="${type}" data-index="${index}" title="重新命名">✎</button>`
-            + `<button class="icon-btn" data-remove="${type}" data-index="${index}" title="刪除">×</button>`
+            + (reserved
+              ? '<span class="manage-todo" title="此 Topic 的 Snap 為可勾選的待辦，名稱為系統保留，不可重新命名或刪除">Todo · 系統保留</span>'
+              : `<button class="icon-btn" data-rename="${type}" data-index="${index}" title="重新命名">✎</button>`
+                + `<button class="icon-btn" data-remove="${type}" data-index="${index}" title="刪除">×</button>`)
             + '</span>'
             + '</div>';
         }).join('')
@@ -1319,35 +1326,6 @@
     }
   }
 
-  // Flag or unflag a Topic as Todo type.
-  async function toggleTopicTodo(index, enabled) {
-    const name = topics[index];
-    if (!name) return;
-
-    const next = cloneState();
-    if (enabled) {
-      if (!next.todoTopics.includes(name)) next.todoTopics.push(name);
-    } else {
-      const affected = next.records.filter(record => record.topic === name);
-      if (affected.length && !confirm(`取消「${name}」的 Todo 類型？\n${affected.length} 筆 Snap 會變回一般紀錄，完成狀態會被清除。`)) {
-        renderManageLists();
-        return;
-      }
-      next.todoTopics = next.todoTopics.filter(topic => topic !== name);
-      affected.forEach(record => {
-        record.completedAt = null;
-      });
-    }
-
-    try {
-      await commitState(next);
-      showToast(enabled ? `「${name}」已設為 Todo 類型` : `「${name}」已取消 Todo 類型`);
-    } catch (error) {
-      showToast('儲存失敗：' + error.message);
-      renderManageLists();
-    }
-  }
-
   async function manageClick(event) {
     const renameButton = event.target.closest('[data-rename]');
     const removeButton = event.target.closest('[data-remove]');
@@ -1358,6 +1336,11 @@
     const index = Number(button.dataset.index);
     const oldName = (type === 'topic' ? topics : tags)[index];
     if (!oldName) return;
+
+    if (type === 'topic' && isTodoTopic(oldName)) {
+      showToast(`「${oldName}」是系統保留的 Todo Topic，不可重新命名或刪除`);
+      return;
+    }
 
     const next = cloneState();
     const list = type === 'topic' ? next.topics : next.tags;
@@ -1371,6 +1354,10 @@
         showToast('名稱不可為空');
         return;
       }
+      if (type === 'topic' && isTodoTopic(name)) {
+        showToast(`「${TODO_TOPIC}」是系統保留的名稱，不可用於重新命名`);
+        return;
+      }
       if (list.some((item, i) => i !== index && item.toLocaleLowerCase() === name.toLocaleLowerCase())) {
         showToast('名稱已存在');
         return;
@@ -1378,7 +1365,6 @@
 
       list[index] = name;
       if (type === 'topic') {
-        next.todoTopics = next.todoTopics.map(topic => topic === oldName ? name : topic);
         next.records.forEach(record => {
           if (record.topic === oldName) record.topic = name;
         });
@@ -1403,7 +1389,6 @@
 
       list.splice(index, 1);
       if (type === 'topic') {
-        next.todoTopics = next.todoTopics.filter(topic => topic !== oldName);
         next.records.forEach(record => {
           if (record.topic === oldName) {
             record.topic = null;
@@ -1577,6 +1562,12 @@
     const checkbox = event.target.closest('[data-snap-done]');
     if (checkbox) toggleSnapDone(checkbox.dataset.snapDone, checkbox.checked);
   });
+  $('todoBlock').addEventListener('click', event => {
+    const toggle = event.target.closest('[data-fold]');
+    if (!toggle) return;
+    todoFolded[toggle.dataset.fold] = !todoFolded[toggle.dataset.fold];
+    applyTodoFold();
+  });
 
   // ==========================================================
   // Event wiring: Settings (Topic / Tag management)
@@ -1585,10 +1576,6 @@
   $('addTagBtn').onclick = () => addManaged('tag');
   $('topicManageList').addEventListener('click', manageClick);
   $('tagManageList').addEventListener('click', manageClick);
-  $('topicManageList').addEventListener('change', event => {
-    const checkbox = event.target.closest('[data-topic-todo]');
-    if (checkbox) toggleTopicTodo(Number(checkbox.dataset.topicTodo), checkbox.checked);
-  });
 
   // ==========================================================
   // Theme and startup

@@ -1167,19 +1167,32 @@ select:focus {
 /* ==========================================================
    Daily Snap v3.0 Dashboard Todo block
    ========================================================== */
+.dashboard-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.dashboard-split > * {
+  min-width: 0;
+}
+
 .todo-block {
   margin-top: 24px;
   padding: 18px;
 }
 
-.todo-block-head,
-.todo-block-subhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+@media (max-width: 1000px) {
+  .dashboard-split {
+    grid-template-columns: 1fr;
+  }
 }
 
 .todo-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 12px;
 }
 
@@ -1188,15 +1201,38 @@ select:focus {
   font-size: 17px;
 }
 
-.todo-block-subhead {
-  margin: 18px 2px 10px;
+.todo-fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0 10px;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
   color: var(--muted);
+  font: inherit;
   font-size: 13px;
   font-weight: 650;
+  text-align: left;
+  cursor: pointer;
 }
 
-.todo-block-subhead[hidden] {
+.todo-fold[hidden] {
   display: none;
+}
+
+.todo-fold .count {
+  margin-left: auto;
+}
+
+.todo-fold-chevron {
+  display: inline-block;
+  transition: transform .15s;
+}
+
+.todo-fold.folded .todo-fold-chevron {
+  transform: rotate(-90deg);
 }
 
 .todo-list {
@@ -1205,6 +1241,7 @@ select:focus {
   gap: 9px;
 }
 
+.todo-list[hidden],
 .todo-list:empty {
   display: none;
 }
@@ -1278,13 +1315,7 @@ select:focus {
 .manage-todo {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
   margin-right: 6px;
   font-size: 12px;
   color: var(--muted);
-  cursor: pointer;
-}
-
-.manage-todo input {
-  accent-color: var(--accent);
 }
