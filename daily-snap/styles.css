@@ -70,6 +70,11 @@ button {
   display: flex;
   flex-direction: column;
   gap: 28px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  align-self: start;
+  overflow-y: auto;
 }
 
 .brand {
@@ -294,8 +299,32 @@ input[type=text] {
   outline: none;
 }
 
-.topic-row {
+/* Empty selection (不分類 / 所有 Topic) shown in muted color, like the Tags placeholder */
+select:has(option[value=""]:checked) {
+  color: var(--muted);
+}
+
+select option {
+  color: var(--text);
+}
+
+/* History date filters: empty (required + no value => :invalid) shown muted */
+.history-filters input[type=date]:invalid {
+  color: var(--muted);
+}
+
+.composer-options {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
   margin-bottom: 12px;
+}
+
+.composer-options .topic-row,
+.composer-options .tag-picker {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
   max-width: 260px;
 }
 
@@ -586,7 +615,7 @@ select:focus {
 
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: 40px repeat(7, minmax(0, 1fr));
   grid-template-rows: repeat(7, minmax(0, 1fr));
   gap: 5px;
   flex: 1;
@@ -612,6 +641,26 @@ select:focus {
 .calendar-cell.other {
   color: var(--muted);
   opacity: .4;
+}
+
+.calendar-cell.week-btn {
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.calendar-cell.week-btn:hover {
+  background: var(--accent-soft, rgba(66, 99, 235, .12));
+  color: var(--accent);
+}
+
+.calendar-cell.week-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.calendar-cell.in-week {
+  background: var(--accent-soft, rgba(66, 99, 235, .12));
 }
 
 .calendar-cell.selected {
@@ -820,6 +869,8 @@ select:focus {
     padding: 13px 16px;
     position: sticky;
     top: 0;
+    height: auto;
+    overflow-y: visible;
     z-index: 10;
     border-right: 0;
     border-bottom: 1px solid var(--line);
@@ -917,7 +968,14 @@ select:focus {
     justify-content: center;
   }
 
-  .topic-row {
+  .composer-options {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .composer-options .topic-row,
+  .composer-options .tag-picker {
+    flex: none;
     max-width: none;
   }
 }

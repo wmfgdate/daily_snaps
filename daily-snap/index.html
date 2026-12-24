@@ -81,11 +81,22 @@
             <span class="muted">Quick Snap</span>
           </div>
 
-          <div class="topic-row">
-            <label class="field-label" for="newTopic">Topic</label>
-            <select class="topic-select" id="newTopic">
-              <option value="">不分類</option>
-            </select>
+          <div class="composer-options">
+            <div class="topic-row">
+              <label class="field-label" for="newTopic">Topic</label>
+              <select class="topic-select" id="newTopic">
+                <option value="">不分類</option>
+              </select>
+            </div>
+
+            <div class="tag-picker" id="newTagPicker">
+              <span class="field-label">Tags</span>
+              <button type="button" class="tag-trigger" id="newTagTrigger">
+                <span id="newTagSummary" class="placeholder">選擇 Tags（可複選）</span>
+                <span>⌄</span>
+              </button>
+              <div class="tag-menu" id="newTagMenu"></div>
+            </div>
           </div>
 
           <span class="field-label">Snap Content</span>
@@ -96,15 +107,6 @@
             <button type="button" data-command="strikeThrough" title="刪除線"><s>S</s></button>
           </div>
           <div id="newContent" class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="記錄今天做了什麼……" aria-label="新增今日紀錄"></div>
-
-          <div class="tag-picker" id="newTagPicker">
-            <span class="field-label">Tags</span>
-            <button type="button" class="tag-trigger" id="newTagTrigger">
-              <span id="newTagSummary" class="placeholder">選擇 Tags（可複選）</span>
-              <span>⌄</span>
-            </button>
-            <div class="tag-menu" id="newTagMenu"></div>
-          </div>
 
           <div class="composer-foot">
             <span class="hint">Enter 儲存 · Shift + Enter 換行</span>
@@ -180,12 +182,12 @@
 
             <label class="filter-field">
               <span class="field-label">開始日期</span>
-              <input type="date" id="fromDate" aria-label="開始日期">
+              <input type="date" id="fromDate" aria-label="開始日期" required>
             </label>
 
             <label class="filter-field">
               <span class="field-label">結束日期</span>
-              <input type="date" id="toDate" aria-label="結束日期">
+              <input type="date" id="toDate" aria-label="結束日期" required>
             </label>
           </div>
         </div>

@@ -30,4 +30,5 @@ You can also import a v2 JSON backup from Settings. Import replaces the currentl
 - With no filter active, clicking a calendar date lists that day's Snaps.
 - With any filter active (keyword, date range, Topic, Tags), the results list shows all matching Snaps, and the calendar's green dot appears only on dates that have a matching Snap.
 - While filters are active, clicking a calendar date narrows the results to that day's matching Snaps (for example, Tag = SPIP and 12/15 shows only the SPIP Snaps from 12/15). Click the same date again to remove the single-day limit.
-- The Today button clears all filters and the picked date.
+- The Today button clears all filters, the picked date, and the picked week.
+- The calendar has a Week column on the left (labelled `W52`, etc.). Click a week button to list that week's (Sunday to Saturday) Snaps, combined with any active filters. Click it again, or click a date, to clear the week.

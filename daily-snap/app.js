@@ -26,6 +26,8 @@
   let selectedDate = localDate();
   // Day explicitly picked in the calendar; narrows History results while filters are active.
   let pickedDate = null;
+  // Sunday (YYYY-MM-DD) of the week picked via the calendar's Week column.
+  let pickedWeek = null;
   let calendarMonth = new Date();
   let editingId = null;
   let editTags = [];
@@ -703,7 +705,7 @@
   // ==========================================================
   // Dashboard Todo block (Snaps whose Topic is a Todo-type Topic)
   // ==========================================================
-  const todoFolded = { pending: false, completed: false };
+  const todoFolded = { pending: false, completed: true };
 
   function applyTodoFold() {
     const parts = [
@@ -987,9 +989,11 @@
     const datesWithRecords = new Set(
       (hasFilter ? records.filter(matches) : records).map(record => record.date)
     );
-    let cells = ['日', '一', '二', '三', '四', '五', '六']
-      .map(name => `<div class="calendar-cell weekday">${name}</div>`)
-      .join('');
+    const weekSpan = pickedWeek ? weekRange(pickedWeek) : null;
+    let cells = '<div class="calendar-cell weekday week-head">Week</div>'
+      + ['日', '一', '二', '三', '四', '五', '六']
+        .map(name => `<div class="calendar-cell weekday">${name}</div>`)
+        .join('');
 
     for (let i = 0; i < 42; i++) {
       const dayNumber = i - leadingDays + 1;
@@ -1011,12 +1015,28 @@
         label = dayNumber;
       }
 
-      if (date === (hasFilter ? pickedDate : selectedDate)) className += ' selected';
+      if (i % 7 === 0) {
+        // First cell of each row: the Week button (row's Sunday as its value).
+        const active = pickedWeek === date ? ' active' : '';
+        cells += `<button class="calendar-cell week-btn${active}" data-week="${date}" title="顯示這一週">${weekKey(date).split('-')[1]}</button>`;
+      }
+
+      if (weekSpan) {
+        if (date >= weekSpan.start && date <= weekSpan.end) className += ' in-week';
+      } else if (date === (hasFilter ? pickedDate : selectedDate)) {
+        className += ' selected';
+      }
       if (datesWithRecords.has(date)) className += ' has-record';
       cells += `<button class="${className}" data-date="${date}">${label}</button>`;
     }
 
     $('calendarGrid').innerHTML = cells;
+  }
+
+  // Sunday-to-Saturday range (YYYY-MM-DD) for the week starting on the given Sunday.
+  function weekRange(sundayText) {
+    const [year, month, day] = sundayText.split('-').map(Number);
+    return { start: sundayText, end: localDate(new Date(year, month - 1, day + 6)) };
   }
 
   // Current History filter state: a record predicate plus whether any filter is active.
@@ -1047,14 +1067,19 @@
     const { matches, hasFilter } = historyFilter();
     let list = sorted(records.filter(matches));
 
-    // With no filter active, show only the day selected in the calendar;
+    // A picked week narrows the results (together with any filters). Otherwise,
+    // with no filter active, show only the day selected in the calendar;
     // with filters active, a picked day further narrows the results.
-    if (!hasFilter) list = list.filter(record => record.date === selectedDate);
+    const weekSpan = pickedWeek ? weekRange(pickedWeek) : null;
+    if (weekSpan) list = list.filter(record => record.date >= weekSpan.start && record.date <= weekSpan.end);
+    else if (!hasFilter) list = list.filter(record => record.date === selectedDate);
     else if (pickedDate) list = list.filter(record => record.date === pickedDate);
 
-    $('selectedDateTitle').textContent = hasFilter
-      ? (pickedDate ? `搜尋結果（${pickedDate}）` : '搜尋結果')
-      : selectedDate;
+    $('selectedDateTitle').textContent = weekSpan
+      ? `Week（${weekSpan.start} ~ ${weekSpan.end}）`
+      : hasFilter
+        ? (pickedDate ? `搜尋結果（${pickedDate}）` : '搜尋結果')
+        : selectedDate;
     $('historyCount').textContent = `${list.length} records`;
     $('historyList').innerHTML = list.length
       ? list.map(record => snapHtml(record, true)).join('')
@@ -1506,9 +1531,19 @@
   });
 
   $('calendarGrid').onclick = event => {
+    const weekButton = event.target.closest('[data-week]');
+    if (weekButton) {
+      pickedWeek = pickedWeek === weekButton.dataset.week ? null : weekButton.dataset.week;
+      pickedDate = null;
+      renderCalendar();
+      renderHistory();
+      return;
+    }
+
     const button = event.target.closest('[data-date]');
     if (button) {
       selectedDate = button.dataset.date;
+      pickedWeek = null;
       pickedDate = pickedDate === selectedDate ? null : selectedDate;
       renderCalendar();
       renderHistory();
@@ -1526,6 +1561,7 @@
   $('historyToday').onclick = () => {
     selectedDate = localDate();
     pickedDate = null;
+    pickedWeek = null;
     $('searchInput').value = '';
     $('fromDate').value = '';
     $('toDate').value = '';
@@ -1540,6 +1576,13 @@
 
   ['searchInput', 'fromDate', 'toDate', 'topicFilter'].forEach(inputId => {
     $(inputId).addEventListener('input', refreshHistory);
+  });
+
+  // Open the native calendar when clicking anywhere on a date input, not just the icon
+  ['fromDate', 'toDate', 'editDate'].forEach(inputId => {
+    $(inputId).addEventListener('click', () => {
+      try { $(inputId).showPicker(); } catch (error) { /* picker already open or unsupported */ }
+    });
   });
 
   $('historyTagTrigger').onclick = event => {
